@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FLAPSTER</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --sky: #0d0d1a; --accent: #f7c948; --glow: rgba(247,201,72,0.6); }
+  body {
+    background: var(--sky);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; font-family: 'Press Start 2P', monospace; overflow: hidden; position: relative;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star { position: absolute; background: white; border-radius: 50%; animation: twinkle var(--dur) infinite alternate; opacity: 0; }
+  @keyframes twinkle { from { opacity: 0.1; } to { opacity: 0.8; } }
+  .game-wrapper { position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  h1 {
+    font-family: 'Orbitron', monospace; font-weight: 900;
+    font-size: clamp(1.4rem,5vw,2.2rem); color: var(--accent);
+    text-shadow: 0 0 20px var(--glow), 0 0 40px var(--glow);
+    letter-spacing: 0.2em; animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { text-shadow: 0 0 20px var(--glow), 0 0 40px var(--glow); }
+    50% { text-shadow: 0 0 40px var(--glow), 0 0 80px var(--glow), 0 0 120px rgba(247,201,72,0.3); }
+  }
+  .topbar { display: flex; gap: 20px; font-size: 0.46rem; color: rgba(255,255,255,0.6); letter-spacing: 0.1em; align-items: center; }
+  .topbar span { color: var(--accent); font-size: 0.62rem; }
+  .coin-dot { display: inline-block; width: 9px; height: 9px; background: #f7c948; border-radius: 50%; margin-right: 3px; vertical-align: middle; box-shadow: 0 0 6px #f7c948; }
+  canvas { border: 2px solid rgba(247,201,72,0.3); border-radius: 4px; box-shadow: 0 0 0 1px rgba(247,201,72,0.1), 0 0 40px rgba(247,201,72,0.15); display: block; image-rendering: pixelated; }
+  .hint { font-size: 0.4rem; color: rgba(255,255,255,0.3); letter-spacing: 0.15em; animation: blink 1.2s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1;}50%{opacity:0;} }
+  #overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,10,0.88); border-radius: 4px;
+    gap: 12px; transition: opacity 0.3s; z-index: 20; padding: 20px;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  .ov-title { font-family: 'Orbitron', monospace; font-size: clamp(0.9rem,4vw,1.4rem); font-weight: 900; color: var(--accent); text-shadow: 0 0 20px var(--glow); }
+  .ov-sub { font-size: 0.38rem; color: rgba(255,255,255,0.45); letter-spacing: 0.15em; }
+  .ov-score { font-size: 0.5rem; color: white; }
+  .ov-score span { color: var(--accent); }
+  .ov-earned { font-size: 0.44rem; color: #f7c948; }
+  .btn {
+    font-family: 'Press Start 2P', monospace; font-size: 0.45rem;
+    background: var(--accent); color: #0d0d1a; border: none;
+    padding: 9px 18px; cursor: pointer; letter-spacing: 0.1em;
+    clip-path: polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 20px var(--glow); }
+  .btn:active { transform: translateY(0); }
+  .btn-ghost {
+    background: transparent; color: rgba(255,255,255,0.5);
+    border: 1px solid rgba(255,255,255,0.2); clip-path: none;
+    font-size: 0.4rem; padding: 7px 14px;
+  }
+  .btn-ghost:hover { color: white; border-color: white; box-shadow: none; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #shopPanel {
+    position: absolute; inset: 0; background: rgba(0,0,10,0.96);
+    border-radius: 4px; z-index: 30; display: flex; flex-direction: column;
+    align-items: center; padding: 14px 10px; gap: 10px; overflow-y: auto;
+  }
+  #shopPanel.hidden { display: none; }
+  .shop-title { font-family: 'Orbitron', monospace; font-size: 0.85rem; font-weight: 900; color: var(--accent); letter-spacing: 0.15em; }
+  .shop-coins { font-size: 0.4rem; color: #f7c948; }
+  .shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
+  .skin-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px; padding: 10px 6px; display: flex; flex-direction: column;
+    align-items: center; gap: 5px; cursor: pointer; transition: border-color 0.2s, background 0.2s;
+  }
+  .skin-card.owned { border-color: rgba(46,204,113,0.5); }
+  .skin-card.selected { border-color: var(--accent); background: rgba(247,201,72,0.08); }
+  .skin-name { font-size: 0.3rem; color: rgba(255,255,255,0.7); letter-spacing: 0.1em; text-align: center; }
+  .skin-badge { font-size: 0.28rem; padding: 2px 6px; border-radius: 3px; }
+  .badge-owned { background: rgba(46,204,113,0.2); color: #2ecc71; }
+  .badge-selected { background: rgba(247,201,72,0.2); color: #f7c948; }
+  .badge-locked { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.35); }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="game-wrapper">
+  <h1>FLAPSTER</h1>
+  <div class="topbar">
+    SCORE <span id="scoreDisplay">0</span>
+    &nbsp;BEST <span id="bestDisplay">0</span>
+    &nbsp;<span class="coin-dot"></span><span id="coinDisplay">0</span>
+  </div>
+  <div style="position:relative;">
+    <canvas id="c" width="360" height="500"></canvas>
+    <div id="overlay">
+      <div class="ov-title" id="overlayTitle">FLAPSTER</div>
+      <div class="ov-sub" id="overlaySub">SPACE · CLICK · TAP TO FLY</div>
+      <div class="ov-score" id="overlayScore" style="display:none"></div>
+      <div class="ov-earned" id="overlayEarned" style="display:none"></div>
+      <div class="btn-row">
+        <button class="btn" id="startBtn">START</button>
+        <button class="btn btn-ghost" id="shopBtn">SHOP</button>
+      </div>
+    </div>
+    <div id="shopPanel" class="hidden">
+      <div class="shop-title">BIRD SHOP</div>
+      <div class="shop-coins"><span class="coin-dot"></span> <span id="shopCoins">0</span> COINS</div>
+      <div class="shop-grid" id="shopGrid"></div>
+      <button class="btn btn-ghost" id="closeShop" style="margin-top:6px;">BACK</button>
+    </div>
+  </div>
+  <div class="hint">SPACE / CLICK / TAP TO FLAP</div>
+</div>
+<script>
+function loadSave() {
+  try { const r = localStorage.getItem('flapster_save'); if(r) return JSON.parse(r); } catch(e){}
+  return { best:0, coins:0, owned:['classic'], selected:'classic' };
+}
+function writeSave() { try { localStorage.setItem('flapster_save', JSON.stringify(save)); } catch(e){} }
+let save = loadSave();
+
+const SKINS = [
+  { id:'classic', name:'CLASSIC',  price:0,   body:'#f7c948', wing:'#e67e22', beak:'#e67e22', eyeW:'white', eye:'#0d0d1a', glow:'rgba(247,201,72,0.5)' },
+  { id:'crimson', name:'CRIMSON',  price:15,  body:'#e74c3c', wing:'#c0392b', beak:'#f39c12', eyeW:'white', eye:'#0d0d1a', glow:'rgba(231,76,60,0.5)' },
+  { id:'glacier', name:'GLACIER',  price:25,  body:'#74b9ff', wing:'#0984e3', beak:'#dfe6e9', eyeW:'white', eye:'#2d3436', glow:'rgba(116,185,255,0.5)' },
+  { id:'phantom', name:'PHANTOM',  price:40,  body:'#a29bfe', wing:'#6c5ce7', beak:'#fd79a8', eyeW:'white', eye:'#2d3436', glow:'rgba(162,155,254,0.5)' },
+  { id:'emerald', name:'EMERALD',  price:60,  body:'#00b894', wing:'#00cec9', beak:'#fdcb6e', eyeW:'white', eye:'#0d0d1a', glow:'rgba(0,184,148,0.5)' },
+  { id:'inferno', name:'INFERNO',  price:80,  body:'#fd7272', wing:'#ee5a24', beak:'#f9ca24', eyeW:'white', eye:'#0d0d1a', glow:'rgba(253,114,114,0.6)',
+    special(ctx,ph){ ctx.save(); for(let i=-1;i<=1;i++){const f=Math.sin(ph*1.5+i)*3;ctx.fillStyle=i===0?'#f9ca24':'#ee5a24';ctx.beginPath();ctx.ellipse(i*6,-14+f,3,6,0,0,Math.PI*2);ctx.fill();}ctx.restore(); }
+  },
+  { id:'galaxy',  name:'GALAXY',   price:120, body:'#2d3436', wing:'#6c5ce7', beak:'#a29bfe', eyeW:'white', eye:'#ffffff', glow:'rgba(108,92,231,0.8)',
+    special(ctx,ph){ ctx.save(); const cols=['#a29bfe','#fd79a8','#74b9ff','#55efc4','#f7c948']; for(let i=0;i<5;i++){const a=ph*0.8+i*(Math.PI*2/5);ctx.fillStyle=cols[i];ctx.globalAlpha=0.85;ctx.beginPath();ctx.arc(Math.cos(a)*18,Math.sin(a)*18,2.5,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;ctx.restore(); }
+  },
+  { id:'ghost',   name:'GHOST',    price:50,  body:'rgba(220,220,255,0.7)', wing:'rgba(180,180,240,0.6)', beak:'#dfe6e9', eyeW:'rgba(200,200,255,0.9)', eye:'#6c5ce7', glow:'rgba(200,200,255,0.4)' },
+];
+function getSkin(id){ return SKINS.find(s=>s.id===id)||SKINS[0]; }
+
+const starsEl = document.getElementById('stars');
+for(let i=0;i<120;i++){
+  const s=document.createElement('div'); s.className='star';
+  const sz=Math.random()*2.5+0.5;
+  s.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${(Math.random()*3+1).toFixed(1)}s;animation-delay:${(Math.random()*3).toFixed(1)}s`;
+  starsEl.appendChild(s);
+}
+
+const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+const W=canvas.width, H=canvas.height;
+const scoreEl=document.getElementById('scoreDisplay'), bestEl=document.getElementById('bestDisplay'), coinEl=document.getElementById('coinDisplay');
+const overlay=document.getElementById('overlay'), overlayTitle=document.getElementById('overlayTitle'), overlaySub=document.getElementById('overlaySub');
+const overlayScore=document.getElementById('overlayScore'), overlayEarned=document.getElementById('overlayEarned');
+const startBtn=document.getElementById('startBtn'), shopBtn=document.getElementById('shopBtn');
+const shopPanel=document.getElementById('shopPanel'), shopCoinsEl=document.getElementById('shopCoins');
+const shopGrid=document.getElementById('shopGrid'), closeShop=document.getElementById('closeShop');
+
+const GRAVITY=0.38, FLAP_MIN=-5.5, FLAP_MAX=-9.0;
+const PIPE_W=52, GAP=148, PIPE_SPEED=2.4, PIPE_INTERVAL=90;
+let state='idle', score=0;
+let bird, pipes, frameCount, particles;
+
+function refreshUI(){ bestEl.textContent=save.best; coinEl.textContent=save.coins; }
+refreshUI();
+
+function drawBirdAt(c, x, y, angle, wingPhase, skinId) {
+  const sk=getSkin(skinId);
+  c.save(); c.translate(x,y); c.rotate(angle);
+  c.shadowColor=sk.glow; c.shadowBlur=18;
+  if(sk.special) sk.special(c, wingPhase);
+  c.fillStyle=sk.body; c.beginPath(); c.ellipse(0,0,16,13,0,0,Math.PI*2); c.fill();
+  c.fillStyle=sk.wing; c.beginPath(); c.ellipse(-4,Math.sin(wingPhase)*5,10,6,-0.3,0,Math.PI*2); c.fill();
+  c.shadowBlur=0;
+  c.fillStyle=sk.eyeW; c.beginPath(); c.ellipse(7,-4,5,5,0,0,Math.PI*2); c.fill();
+  c.fillStyle=sk.eye; c.beginPath(); c.ellipse(8.5,-4,2.5,2.5,0,0,Math.PI*2); c.fill();
+  c.fillStyle=sk.beak; c.beginPath(); c.moveTo(13,-1); c.lineTo(21,2); c.lineTo(13,5); c.closePath(); c.fill();
+  c.restore();
+}
+
+function buildShop(){
+  shopGrid.innerHTML='';
+  SKINS.forEach(sk=>{
+    const owned=save.owned.includes(sk.id), selected=save.selected===sk.id;
+    const card=document.createElement('div');
+    card.className='skin-card'+(owned?' owned':'')+(selected?' selected':'');
+    const pc=document.createElement('canvas'); pc.width=60; pc.height=50;
+    pc.style.cssText='border:none;box-shadow:none;border-radius:0;';
+    const pctx=pc.getContext('2d');
+    pctx.fillStyle='#0a0a1a'; pctx.fillRect(0,0,60,50);
+    drawBirdAt(pctx,30,28,0,0,sk.id);
+    const nm=document.createElement('div'); nm.className='skin-name'; nm.textContent=sk.name;
+    const badge=document.createElement('div'); badge.className='skin-badge';
+    if(selected){ badge.classList.add('badge-selected'); badge.textContent='EQUIPPED'; }
+    else if(owned){ badge.classList.add('badge-owned'); badge.textContent='OWNED'; }
+    else { badge.classList.add('badge-locked'); badge.textContent=`${sk.price} COINS`; }
+    card.appendChild(pc); card.appendChild(nm); card.appendChild(badge);
+    card.addEventListener('click',()=>handleSkinClick(sk));
+    shopGrid.appendChild(card);
+  });
+  shopCoinsEl.textContent=save.coins;
+}
+
+function handleSkinClick(sk){
+  if(save.selected===sk.id) return;
+  if(save.owned.includes(sk.id)){ save.selected=sk.id; writeSave(); buildShop(); return; }
+  if(save.coins>=sk.price){
+    save.coins-=sk.price; save.owned.push(sk.id); save.selected=sk.id;
+    writeSave(); refreshUI(); buildShop();
+  } else {
+    shopCoinsEl.style.color='#e74c3c';
+    setTimeout(()=>shopCoinsEl.style.color='#f7c948',600);
+  }
+}
+
+shopBtn.addEventListener('click',()=>{ buildShop(); shopPanel.classList.remove('hidden'); });
+closeShop.addEventListener('click',()=>shopPanel.classList.add('hidden'));
+
+function initBird(){ return {x:80,y:H/2,vy:0,angle:0,wingPhase:0}; }
+function initGame(){ bird=initBird(); pipes=[]; particles=[]; frameCount=0; score=0; scoreEl.textContent='0'; }
+
+function flap(){
+  if(state!=='playing') return;
+  const s=FLAP_MIN+Math.random()*(FLAP_MAX-FLAP_MIN);
+  bird.vy=s; bird.angle=-0.4;
+  const t=(s-FLAP_MIN)/(FLAP_MAX-FLAP_MIN);
+  spawnParticles(bird.x,bird.y,5,t>0.6?'#f7c948':'#e67e22');
+}
+
+function spawnPipe(){ pipes.push({x:W+PIPE_W, topH:Math.floor(Math.random()*(H-160-GAP)+80), scored:false}); }
+
+function spawnParticles(x,y,n,color){
+  for(let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4,life:1,color});
+}
+
+function drawBg(){
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#050510'); g.addColorStop(1,'#0d1a2e');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(247,201,72,0.03)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+}
+
+function drawGround(){
+  ctx.fillStyle='#12122a'; ctx.fillRect(0,H-40,W,40);
+  ctx.fillStyle='#f7c948'; ctx.fillRect(0,H-40,W,3);
+  ctx.fillStyle='rgba(247,201,72,0.2)';
+  for(let x=(frameCount*PIPE_SPEED*0.5)%60;x<W;x+=60) ctx.fillRect(x,H-20,30,2);
+}
+
+function drawPipe(p){
+  const {x,topH}=p, botY=topH+GAP, botH=H-40-botY;
+  ctx.shadowColor='#2ecc71'; ctx.shadowBlur=10;
+  ctx.fillStyle='#2ecc71'; ctx.fillRect(x,0,PIPE_W,topH-12);
+  ctx.fillStyle='#25d366'; ctx.fillRect(x-5,topH-12,PIPE_W+10,12);
+  ctx.fillStyle='#1aaa50'; ctx.fillRect(x+PIPE_W-8,0,8,topH-12);
+  ctx.fillStyle='#2ecc71'; ctx.fillRect(x,botY+12,PIPE_W,botH);
+  ctx.fillStyle='#25d366'; ctx.fillRect(x-5,botY,PIPE_W+10,12);
+  ctx.fillStyle='#1aaa50'; ctx.fillRect(x+PIPE_W-8,botY+12,8,botH);
+  ctx.shadowBlur=0;
+}
+
+function drawParticles(){
+  for(const p of particles){ ctx.globalAlpha=p.life; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,3*p.life,0,Math.PI*2); ctx.fill(); }
+  ctx.globalAlpha=1;
+}
+
+function drawScoreHUD(){
+  ctx.font='900 28px Orbitron,monospace'; ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.textAlign='center';
+  ctx.shadowColor='rgba(247,201,72,0.8)'; ctx.shadowBlur=12;
+  ctx.fillText(score,W/2,48); ctx.shadowBlur=0;
+}
+
+function checkCollision(){
+  const {x:bx,y:by}=bird, R=12;
+  if(by+R>=H-40||by-R<=0) return true;
+  for(const p of pipes) if(bx+R>p.x-3&&bx-R<p.x+PIPE_W+3&&(by-R<p.topH||by+R>p.topH+GAP)) return true;
+  return false;
+}
+
+function die(){
+  state='dead';
+  spawnParticles(bird.x,bird.y,20,'#f7c948');
+  spawnParticles(bird.x,bird.y,10,'#e74c3c');
+  const earned=score;
+  save.coins+=earned;
+  if(score>save.best) save.best=score;
+  writeSave(); refreshUI();
+  overlayTitle.textContent='GAME OVER'; overlaySub.textContent='';
+  overlayScore.style.display='block';
+  overlayScore.innerHTML=`SCORE <span>${score}</span> &nbsp; BEST <span>${save.best}</span>`;
+  overlayEarned.style.display='block';
+  overlayEarned.innerHTML=`+ ${earned} COINS EARNED`;
+  startBtn.textContent='TRY AGAIN';
+  overlay.classList.remove('hidden');
+}
+
+function update(){
+  if(state!=='playing') return;
+  frameCount++; bird.wingPhase+=0.3;
+  bird.vy+=GRAVITY; bird.y+=bird.vy;
+  bird.angle+=(bird.vy*0.06-bird.angle)*0.15;
+  if(frameCount%PIPE_INTERVAL===0) spawnPipe();
+  for(const p of pipes){
+    p.x-=PIPE_SPEED;
+    if(!p.scored&&p.x+PIPE_W<bird.x){ p.scored=true; score++; scoreEl.textContent=score; spawnParticles(bird.x,bird.y-20,6,'#2ecc71'); }
+  }
+  pipes=pipes.filter(p=>p.x>-PIPE_W-10);
+  for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.life-=0.035;p.vy+=0.08;}
+  particles=particles.filter(p=>p.life>0);
+  if(checkCollision()) die();
+}
+
+function render(){
+  drawBg();
+  for(const p of pipes) drawPipe(p);
+  drawGround(); drawParticles();
+  if(state!=='idle') drawBirdAt(ctx,bird.x,bird.y,Math.min(Math.max(bird.angle,-0.5),1.2),bird.wingPhase,save.selected);
+  if(state==='playing') drawScoreHUD();
+}
+
+function loop(){ update(); render(); requestAnimationFrame(loop); }
+
+function handleFlap(){ if(state==='playing') flap(); }
+
+const CHEAT = 'FINNISTHEBEST';
+let cheatBuffer = '';
+document.addEventListener('keydown', e => {
+  if(e.code==='Space'){ e.preventDefault(); handleFlap(); }
+  cheatBuffer += e.key.toUpperCase();
+  if(cheatBuffer.length > CHEAT.length) cheatBuffer = cheatBuffer.slice(-CHEAT.length);
+  if(cheatBuffer === CHEAT) {
+    save.coins = 99999;
+    writeSave(); refreshUI();
+    if(!shopPanel.classList.contains('hidden')) buildShop();
+    coinEl.style.fontSize = '1rem';
+    coinEl.style.color = '#fff';
+    setTimeout(()=>{ coinEl.style.fontSize=''; coinEl.style.color=''; }, 800);
+  }
+});
+
+canvas.addEventListener('click',handleFlap);
+canvas.addEventListener('touchstart',e=>{e.preventDefault();handleFlap();},{passive:false});
+
+startBtn.addEventListener('click',()=>{
+  initGame(); state='playing';
+  overlayScore.style.display='none'; overlayEarned.style.display='none';
+  overlay.classList.add('hidden');
+});
+
+initGame(); render(); loop();
+</script>
+</body>
+</html>
